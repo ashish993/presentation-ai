@@ -52,32 +52,26 @@ An open-source inspired by gamma.app ,AI-powered presentation generator that cre
    ```
 
 3. Set up environment variables:
-   Create a `.env` file in the root directory with:
+   Create a `.env` file in the root directory with one of the following AI provider options:
 
-   ```
-   # AI Providers
+   Option A - OpenAI (default):
+
+   ```bash
    OPENAI_API_KEY=""
    TOGETHER_AI_API_KEY=""
-
-
-   # For Next Auth
-   NEXTAUTH_SECRET=""
-   NEXTAUTH_URL=""
-   NEXTAUTH_URL="http://192.168.1.83:3000"
-
-   # Next Auth Google Provider
-   GOOGLE_CLIENT_ID=""
-   GOOGLE_CLIENT_SECRET=""
-
-   # For Uploadthing
-   UPLOADTHING_TOKEN=""
-
-   # PostgreSQL Database URL
-   DATABASE_URL="postgresql://username:password@localhost:5432/presentation_ai"
-
    ```
 
-   Note: You need to set up a PostgreSQL database for testing the application.
+   Option B - Azure OpenAI (recommended for Azure users):
+
+   ```bash
+   AZURE_OPENAI_ENDPOINT="https://<your-resource-name>.openai.azure.com"
+   AZURE_OPENAI_KEY="<your-azure-openai-key>"
+   AZURE_OPENAI_DEPLOYMENT="gpt-4.1"
+   AZURE_OPENAI_API_VERSION="2025-01-01-preview"
+   TOGETHER_AI_API_KEY=""
+   ```
+
+   Note: The app will prefer Azure OpenAI when the `AZURE_OPENAI_*` variables are present; otherwise it falls back to `OPENAI_API_KEY`.
 
 4. Set up the database:
 
@@ -201,6 +195,35 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [Radix UI](https://www.radix-ui.com/) for accessible UI components
 - [Next.js](https://nextjs.org/) for the React framework
 - All our open-source [contributors](https://github.com/allweonedev/presentation-ai/graphs/contributors)
+
+## 🚢 Deployment to Azure App Service (Docker)
+
+This repo includes a `Dockerfile`, an `azure.yaml` for `azd`, and a GitHub Actions workflow to build and deploy a container to Azure App Service.
+
+Required GitHub secrets for the workflow:
+- `AZURE_WEBAPP_NAME` - the target Web App name
+- `AZURE_WEBAPP_PUBLISH_PROFILE` - the publish profile XML from the Azure Portal (used by the deploy action)
+- Optional for ACR push: `ACR_LOGIN_SERVER`, `ACR_USERNAME`, `ACR_PASSWORD`
+
+Quick steps (summary):
+
+1. Build locally:
+
+```bash
+pnpm install
+pnpm build
+pnpm start
+```
+
+2. Create resources with `azd` (optional):
+
+```bash
+azd env new
+azd up
+```
+
+3. Add the publish profile to GitHub secrets and push to `main`. The workflow will build the Docker image and deploy it to the configured Azure Web App.
+
 
 
 

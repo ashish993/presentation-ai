@@ -28,20 +28,24 @@ import {
 } from "@/components/ui/select";
 const MODEL_OPTIONS = [
   {
-    label: "Flux.1 [schnell] (free)",
-    value: "black-forest-labs/FLUX.1-schnell-Free",
+    label: "Skip Image",
+    value: "skip-image",
   },
   {
-    label: "Flux.1 [schnell] (Turbo)",
-    value: "black-forest-labs/FLUX.1-schnell",
+    label: "Flux1.1 [pro] (Recommended)",
+    value: "FLUX-1.1-pro",
   },
   {
-    label: "Flux1.1 [pro]",
-    value: "black-forest-labs/FLUX.1.1-pro",
+    label: "Flux.1 [schnell]",
+    value: "FLUX-1-schnell",
   },
   {
     label: "Flux.1 [pro]",
-    value: "black-forest-labs/FLUX.1-pro",
+    value: "FLUX-1-pro",
+  },
+  {
+    label: "Flux.1 [dev]",
+    value: "FLUX-1-dev",
   },
 ];
 
@@ -57,10 +61,17 @@ export function GenerateImageDialogContent({
   const editor = useEditorRef();
   const [prompt, setPrompt] = useState("");
   const [selectedModel, setSelectedModel] = useState<ImageModelList>(
-    "black-forest-labs/FLUX.1-schnell-Free"
+    "skip-image"
   );
 
   const generateImage = async () => {
+    // Handle skip image case
+    if (selectedModel === "skip-image") {
+      setOpen(false);
+      toast.info("Skipped image generation - continuing with text only");
+      return;
+    }
+
     if (!prompt.trim()) {
       toast.error("Please enter a prompt");
       return;
@@ -96,28 +107,30 @@ export function GenerateImageDialogContent({
   return (
     <>
       <AlertDialogHeader>
-        <AlertDialogTitle>Generate Image with AI</AlertDialogTitle>
+        <AlertDialogTitle>Image Generation</AlertDialogTitle>
         <AlertDialogDescription>
-          Enter a detailed description of the image you want to generate
+          Choose a model from the dropdown. Select "Skip Image" to continue without an image, or select an AI model and enter a prompt to generate an image.
         </AlertDialogDescription>
       </AlertDialogHeader>
 
       <div className="space-y-4">
-        <div className="relative w-full">
-          <FloatingInput
-            id="prompt"
-            className="w-full"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !isGenerating) void generateImage();
-            }}
-            label="Prompt"
-            type="text"
-            autoFocus
-            disabled={isGenerating}
-          />
-        </div>
+        {selectedModel !== "skip-image" && (
+          <div className="relative w-full">
+            <FloatingInput
+              id="prompt"
+              className="w-full"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !isGenerating && prompt.trim()) void generateImage();
+              }}
+              label="Describe the image you want to generate"
+              type="text"
+              autoFocus
+              disabled={isGenerating}
+            />
+          </div>
+        )}
 
         {isGenerating && (
           <div className="mt-4 space-y-3">
@@ -129,25 +142,32 @@ export function GenerateImageDialogContent({
         )}
       </div>
 
-      <AlertDialogFooter>
-        <Select
-          value={selectedModel}
-          onValueChange={(value) => setSelectedModel(value as ImageModelList)}
-          disabled={isGenerating}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Select a model" />
-          </SelectTrigger>
-          <SelectContent>
-            {MODEL_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="flex gap-2">
-          <AlertDialogCancel disabled={isGenerating}>Cancel</AlertDialogCancel>
+      <AlertDialogFooter className="flex flex-col gap-4">
+        <div className="w-full">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Image Generation Model
+          </label>
+          <Select
+            value={selectedModel}
+            onValueChange={(value) => setSelectedModel(value as ImageModelList)}
+            disabled={isGenerating}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select a model" />
+            </SelectTrigger>
+            <SelectContent>
+              {MODEL_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex gap-2 justify-end w-full">
+          <AlertDialogCancel disabled={isGenerating}>
+            Cancel
+          </AlertDialogCancel>
           <AlertDialogAction
             onClick={(e) => {
               e.preventDefault();
@@ -155,7 +175,12 @@ export function GenerateImageDialogContent({
             }}
             disabled={isGenerating}
           >
-            {isGenerating ? "Generating..." : "Generate"}
+            {selectedModel === "skip-image" 
+              ? "Skip Image" 
+              : isGenerating 
+                ? "Generating..." 
+                : "Generate"
+            }
           </AlertDialogAction>
         </div>
       </AlertDialogFooter>
@@ -167,6 +192,7 @@ export default function ImageGenerationModel() {
   const { imageGenerationModelOpen, setImageGenerationModelOpen } =
     usePresentationState();
   const [isGenerating, setIsGenerating] = useState(false);
+  
   return (
     <AlertDialog
       open={imageGenerationModelOpen}

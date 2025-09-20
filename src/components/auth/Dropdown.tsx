@@ -7,11 +7,11 @@ import {
   DropdownMenuItem,
   DropdownMenuGroup,
 } from "@/components/ui/dropdown-menu";
-import { signOut, useSession } from "next-auth/react";
+// Using demo session in MVP; avoid importing next-auth on client to simplify
+import { useEffect, useState } from "react";
 import { LogOut, User } from "lucide-react";
 import Link from "next/link";
 import { Button } from "../ui/button";
-import { useState } from "react";
 import { ThemeToggle } from "@/provider/theme-provider";
 import { Skeleton } from "../ui/skeleton";
 
@@ -26,39 +26,48 @@ export function getInitials(name: string): string {
 }
 
 export function UserAvatar() {
-  const session = useSession();
+  const [name, setName] = useState("Demo User");
+  const [image, setImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Try to read a demo session if provided, otherwise use defaults
+    try {
+      const s = (window as any).__DEMO_SESSION__;
+      if (s?.user) {
+        setName(s.user.name ?? name);
+        setImage(s.user.image ?? null);
+      }
+    } catch (e) {
+      /* ignore */
+    }
+  }, []);
+
   return (
     <Avatar className="h-10 w-10">
-      <AvatarImage src={session.data?.user.image ?? ""} />
-      <AvatarFallback>
-        {getInitials(session.data?.user.name ?? "")}
-      </AvatarFallback>
+      <AvatarImage src={image ?? ""} />
+      <AvatarFallback>{getInitials(name ?? "")}</AvatarFallback>
     </Avatar>
   );
 }
 
 export function UserDetail() {
-  const session = useSession();
+  const [user, setUser] = useState({ name: "Demo User", email: "demo@example.com" });
+
+  useEffect(() => {
+    try {
+      const s = (window as any).__DEMO_SESSION__;
+      if (s?.user) setUser({ name: s.user.name ?? user.name, email: s.user.email ?? user.email });
+    } catch (e) {
+      /* ignore */
+    }
+  }, []);
 
   return (
     <div className="max-w-max overflow-hidden">
-      {session.status !== "loading" && (
-        <div className="max-w-full text-ellipsis px-2 py-1.5">
-          <p className="text-ellipsis text-start text-sm font-medium leading-none">
-            {session?.data?.user?.name}
-          </p>
-          <p className="mt-1 text-ellipsis text-xs leading-none text-muted-foreground">
-            {session?.data?.user?.email}
-          </p>
-        </div>
-      )}
-      {(session.status === "loading" ||
-        session.status === "unauthenticated") && (
-        <div className="grid gap-0.5 px-2 py-1.5">
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-2 w-full" />
-        </div>
-      )}
+      <div className="max-w-full text-ellipsis px-2 py-1.5">
+        <p className="text-ellipsis text-start text-sm font-medium leading-none">{user.name}</p>
+        <p className="mt-1 text-ellipsis text-xs leading-none text-muted-foreground">{user.email}</p>
+      </div>
     </div>
   );
 }
@@ -72,8 +81,7 @@ export default function SideBarDropdown({
   side?: "top";
   align?: "start";
 }) {
-  const session = useSession();
-  const userId = session.data?.user.id;
+  const userId = "demo-user";
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   return (
@@ -121,13 +129,14 @@ export default function SideBarDropdown({
               disabled={isLoggingOut}
               onClick={async () => {
                 setIsLoggingOut(true);
+                // clear cookies and redirect to home in demo
                 document.cookie.split(";").forEach((cookie) => {
                   const [name] = cookie.split("=");
                   if (name) {
                     document.cookie = `${name.trim()}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
                   }
                 });
-                await signOut();
+                window.location.href = "/presentation";
               }}
             >
               <LogOut className="mr-2 h-4 w-4" />

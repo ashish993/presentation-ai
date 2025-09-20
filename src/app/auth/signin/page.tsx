@@ -1,6 +1,6 @@
 "use client";
 
-import { signIn } from "next-auth/react";
+// Removed next-auth signIn for demo app
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,7 +19,8 @@ export default function SignIn() {
   const error = searchParams.get("error");
 
   const handleSignIn = async (provider: string) => {
-    await signIn(provider, { callbackUrl });
+    // no-op in demo mode; redirect to presentation
+    window.location.href = callbackUrl;
   };
 
   return (

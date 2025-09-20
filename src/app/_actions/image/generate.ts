@@ -1,25 +1,29 @@
 "use server";
 
-import { env } from "@/env";
-import Together from "together-ai";
 import { db } from "@/server/db";
 import { auth } from "@/server/auth";
-import { utapi } from "@/app/api/uploadthing/core";
-import { UTFile } from "uploadthing/server";
 
-const together = new Together({ apiKey: env.TOGETHER_AI_API_KEY });
-
+// Azure AI Foundry image generation models
 export type ImageModelList =
-  | "black-forest-labs/FLUX1.1-pro"
-  | "black-forest-labs/FLUX.1-schnell"
-  | "black-forest-labs/FLUX.1-schnell-Free"
-  | "black-forest-labs/FLUX.1-pro"
-  | "black-forest-labs/FLUX.1-dev";
+  | "skip-image"
+  | "FLUX-1.1-pro"
+  | "FLUX-1-schnell"
+  | "FLUX-1-dev"
+  | "FLUX-1-pro";
 
 export async function generateImageAction(
   prompt: string,
-  model: ImageModelList = "black-forest-labs/FLUX.1-schnell-Free"
+  model: ImageModelList = "FLUX-1.1-pro"
 ) {
+  // Handle skip image case
+  if (model === "skip-image") {
+    return {
+      success: false,
+      error: "Image generation skipped by user",
+      image: null
+    };
+  }
+
   // Get the current session
   const session = await auth();
 
@@ -29,64 +33,68 @@ export async function generateImageAction(
   }
 
   try {
-    console.log(`Generating image with model: ${model}`);
+    console.log(`Generating image with Azure AI Foundry model: ${model}`);
 
-    // Generate the image using Together AI
-    const response = (await together.images.create({
-      model: model,
-      prompt: prompt,
-      width: 1024,
-      height: 768,
-      steps: model.includes("schnell") ? 4 : 28, // Fewer steps for schnell models
-      n: 1,
-    })) as unknown as {
-      id: string;
-      model: string;
-      object: string;
-      data: {
-        url: string;
-      }[];
-    };
+    // Azure AI Foundry configuration - uses same endpoint as Azure OpenAI
+    const endpoint = process.env.AZURE_OPENAI_ENDPOINT || "https://grokreasoningmodel-resource.cognitiveservices.azure.com/";
+    const apiKey = process.env.AZURE_OPENAI_KEY;
+    const apiVersion = process.env.OPENAI_API_VERSION || "2025-04-01-preview";
+    const deploymentName = model; // Use the model name as deployment name
 
-    const imageUrl = response.data[0]?.url;
-
-    if (!imageUrl) {
-      throw new Error("Failed to generate image");
+    if (!endpoint || !apiKey) {
+      throw new Error("Azure OpenAI configuration is missing. Please set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_KEY");
     }
 
-    console.log(`Generated image URL: ${imageUrl}`);
+    // Construct the Azure AI Foundry image generation URL
+    const generationUrl = `${endpoint.replace(/\/+$/, "")}/openai/deployments/${deploymentName}/images/generations?api-version=${apiVersion}`;
 
-    // Download the image from Together AI URL
-    const imageResponse = await fetch(imageUrl);
-    if (!imageResponse.ok) {
-      throw new Error("Failed to download image from Together AI");
+    console.log(`Making request to: ${generationUrl}`);
+
+    // Generate the image using Azure AI Foundry
+    const response = await fetch(generationUrl, {
+      method: 'POST',
+      headers: {
+        'api-key': apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        prompt: prompt,
+        n: 1,
+        size: "1024x1024",
+        response_format: "b64_json"
+      })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("Azure AI Foundry API error:", errorText);
+      throw new Error(`Azure AI Foundry API error: ${response.status} - ${errorText}`);
     }
 
-    const imageBlob = await imageResponse.blob();
-    const imageBuffer = await imageBlob.arrayBuffer();
+    const responseData = await response.json();
+    
+    if (!responseData.data || !responseData.data[0] || !responseData.data[0].b64_json) {
+      throw new Error("Invalid response from Azure AI Foundry - no image data found");
+    }
+
+    const b64Image = responseData.data[0].b64_json;
+    console.log(`Generated image from Azure AI Foundry successfully`);
+
+    // Convert base64 to buffer
+    const imageBuffer = Buffer.from(b64Image, 'base64');
 
     // Generate a filename based on the prompt
     const filename = `${prompt.substring(0, 20).replace(/[^a-z0-9]/gi, "_")}_${Date.now()}.png`;
 
-    // Create a UTFile from the downloaded image
-    const utFile = new UTFile([new Uint8Array(imageBuffer)], filename);
+    // For development, we'll use a data URL instead of uploading to UploadThing
+    // This avoids the need for UPLOADTHING_TOKEN in development
+    const dataUrl = `data:image/png;base64,${b64Image}`;
+    console.log(`Generated image data URL (length: ${dataUrl.length} chars)`);
 
-    // Upload to UploadThing
-    const uploadResult = await utapi.uploadFiles([utFile]);
-
-    if (!uploadResult[0]?.data?.ufsUrl) {
-      console.error("Upload error:", uploadResult[0]?.error);
-      throw new Error("Failed to upload image to UploadThing");
-    }
-
-    console.log(uploadResult);
-    const permanentUrl = uploadResult[0].data.ufsUrl;
-    console.log(`Uploaded to UploadThing URL: ${permanentUrl}`);
-
-    // Store in database with the permanent URL
+    // Store in database with the data URL
     const generatedImage = await db.generatedImage.create({
       data: {
-        url: permanentUrl, // Store the UploadThing URL instead of the Together AI URL
+        url: dataUrl, // Store the data URL directly for development
         prompt: prompt,
         userId: session.user.id,
       },

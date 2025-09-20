@@ -45,11 +45,11 @@ import { SlashInputPlugin } from "@udecode/plate-slash-command/react";
 import { SlashInputElement } from "@/components/text-editor/plate-ui/slash-input-element";
 import ImageGenerationModel from "@/components/text-editor/plate-ui/image-generation-model";
 import { FontLoader } from "@/components/text-editor/plate-ui/font-loader";
+import { usePresentationState } from "@/states/presentation-state";
 import "@/app/presentation.css";
 
 import "@/components/ui/font-picker.css";
 import "react-fontpicker-ts/dist/index.css";
-import { usePresentationState } from "@/states/presentation-state";
 const createEditor = () => {
   const editor = createPlateEditor({
     plugins: [...basicNodesPlugins, ...presentationPlugins],

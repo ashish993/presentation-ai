@@ -15,14 +15,10 @@ import { ThemeModal } from "./ThemeModal";
 import { Button } from "@/components/ui/button";
 
 export const IMAGE_MODELS: { value: ImageModelList; label: string }[] = [
-  { value: "black-forest-labs/FLUX1.1-pro", label: "FLUX 1.1 [pro]" },
-  { value: "black-forest-labs/FLUX.1-schnell", label: "FLUX.1 [schnell]" },
-  {
-    value: "black-forest-labs/FLUX.1-schnell-Free",
-    label: "FLUX.1 [schnell] Free",
-  },
-  { value: "black-forest-labs/FLUX.1-pro", label: "FLUX.1 [pro]" },
-  { value: "black-forest-labs/FLUX.1-dev", label: "FLUX.1 [dev]" },
+  { value: "FLUX-1.1-pro", label: "FLUX 1.1 [pro]" },
+  { value: "FLUX-1-schnell", label: "FLUX.1 [schnell]" },
+  { value: "FLUX-1-pro", label: "FLUX.1 [pro]" },
+  { value: "FLUX-1-dev", label: "FLUX.1 [dev]" },
 ];
 
 const PRESENTATION_STYLES = [
@@ -127,7 +123,7 @@ export function ThemeSettings() {
       <div className="space-y-4">
         <Label className="text-sm font-medium">Image Generation Model</Label>
         <Select
-          value={imageModel || "black-forest-labs/FLUX.1-schnell-Free"}
+          value={imageModel || "FLUX-1.1-pro"}
           onValueChange={(value) => setImageModel(value as ImageModelList)}
         >
           <SelectTrigger>

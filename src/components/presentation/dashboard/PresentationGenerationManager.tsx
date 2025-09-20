@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { usePresentationState } from "@/states/presentation-state";
 import { SlideParser } from "../utils/parser";
 import { updatePresentation } from "@/app/_actions/presentation/presentationActions";
+import { validateOutline, validatePresentationXML, generateImprovementSuggestions } from "@/lib/presentation/validation";
 
 export function PresentationGenerationManager() {
   const {
@@ -87,6 +88,23 @@ export function PresentationGenerationManager() {
           currentPresentationTitle,
           theme,
         } = usePresentationState.getState();
+
+        // Validate the generated outline
+        if (outlineCompletion) {
+          const validation = validateOutline(outlineCompletion, numSlides);
+          if (!validation.isValid) {
+            console.warn('Outline validation failed:', validation.errors);
+            toast.warning('Outline may need refinement. Please review and edit as needed.');
+          } else {
+            toast.success('High-quality outline generated successfully!');
+          }
+          
+          // Log suggestions for debugging
+          const suggestions = generateImprovementSuggestions(validation);
+          if (suggestions.length > 0) {
+            console.log('Outline improvement suggestions:', suggestions);
+          }
+        }
 
         if (currentPresentationId) {
           void updatePresentation({
@@ -173,7 +191,7 @@ export function PresentationGenerationManager() {
     useCompletion({
       api: "/api/presentation/generate",
       onFinish: (_prompt, _completion) => {
-        const { currentPresentationId, currentPresentationTitle, theme } =
+        const { currentPresentationId, currentPresentationTitle, theme, numSlides } =
           usePresentationState.getState();
         const parser = streamingParserRef.current;
         parser.reset();
@@ -182,6 +200,26 @@ export function PresentationGenerationManager() {
         parser.clearAllGeneratingMarks();
         const slides = parser.getAllSlides();
         slidesBufferRef.current = slides;
+
+        // Validate the generated presentation XML
+        if (_completion) {
+          const validation = validatePresentationXML(_completion, numSlides);
+          if (!validation.isValid) {
+            console.warn('Presentation validation failed:', validation.errors);
+            toast.warning('Presentation generated but may need refinement. Please review the slides.');
+          } else {
+            toast.success(`Professional presentation created with ${validation.slideCount} slides!`);
+          }
+          
+          // Log improvement suggestions for debugging
+          const suggestions = generateImprovementSuggestions(validation);
+          if (suggestions.length > 0) {
+            console.log('Presentation improvement suggestions:', suggestions);
+          }
+
+          // Log layout distribution for analytics
+          console.log('Layout distribution:', validation.layoutDistribution);
+        }
 
         requestAnimationFrame(updateSlidesWithRAF);
 

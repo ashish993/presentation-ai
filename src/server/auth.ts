@@ -1,100 +1,52 @@
-import { PrismaAdapter } from "@auth/prisma-adapter";
-import { type Adapter } from "next-auth/adapters";
-import GoogleProvider from "next-auth/providers/google";
-import { env } from "@/env";
-import { db } from "@/server/db";
-import NextAuth, { type Session, type DefaultSession } from "next-auth";
-declare module "next-auth" {
-  interface Session extends DefaultSession {
-    user: {
-      id: string;
-      hasAccess: boolean;
-      location?: string;
-      role: string;
-      isAdmin: boolean;
-    } & DefaultSession["user"];
-  }
+// Dev shim for authentication — provides a fake session for demo builds.
+// This removes dependency on NextAuth and Google for the MVP demo.
 
-  interface User {
-    hasAccess: boolean;
-    role: string;
-  }
+import { NextResponse } from "next/server";
+
+type DemoUser = {
+  id: string;
+  name: string;
+  email?: string | null;
+  image?: string | null;
+  hasAccess?: boolean;
+  role?: string;
+  isAdmin?: boolean;
+};
+
+const demoUser: DemoUser = {
+  id: "demo-user",
+  name: "Demo User",
+  email: "demo@example.com",
+  image: null,
+  hasAccess: true,
+  role: "ADMIN",
+  isAdmin: true,
+};
+
+export async function auth() {
+  // Return a session-like object used across the app
+  return {
+    user: demoUser,
+    expires: new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString(),
+  };
 }
 
-export const { auth, handlers, signIn, signOut } = NextAuth({
-  trustHost: true,
-  session: {
-    strategy: "jwt",
+// `handlers` kept for compatibility; some code may import `handlers` from auth
+export const handlers = {
+  // Minimal handler that can be used in routes if necessary
+  async GET() {
+    return NextResponse.json({ ok: true });
   },
-  callbacks: {
-    async jwt({ token, user, trigger, session }) {
-      if (user) {
-        token.id = user.id;
-        token.hasAccess = user.hasAccess;
-        token.name = user.name;
-        token.image = user.image;
-        token.picture = user.image;
-        token.location = (user as Session["user"]).location;
-        token.role = user.role;
-        token.isAdmin = user.role === "ADMIN";
-      }
+};
 
-      // Handle updates
-      if (trigger === "update" && (session as Session)?.user) {
-        const user = await db.user.findUnique({
-          where: { id: token.id as string },
-        });
-        console.log("Session", session, user);
-        if (session) {
-          token.name = (session as Session).user.name;
-          token.image = (session as Session).user.image;
-          token.picture = (session as Session).user.image;
-          token.location = (session as Session).user.location;
-          token.role = (session as Session).user.role;
-          token.isAdmin = (session as Session).user.role === "ADMIN";
-        }
-        if (user) {
-          token.hasAccess = user?.hasAccess ?? false;
-          token.role = user.role;
-          token.isAdmin = user.role === "ADMIN";
-        }
-      }
+export async function signIn() {
+  // noop for demo
+  return true;
+}
 
-      return token;
-    },
-    async session({ session, token }) {
-      session.user.id = token.id as string;
-      session.user.hasAccess = token.hasAccess as boolean;
-      session.user.location = token.location as string;
-      session.user.role = token.role as string;
-      session.user.isAdmin = token.role === "ADMIN";
-      return session;
-    },
-    async signIn({ user, account }) {
-      if (account?.provider === "google") {
-        const dbUser = await db.user.findUnique({
-          where: { email: user.email! },
-          select: { id: true, hasAccess: true, role: true },
-        });
+export async function signOut() {
+  // noop for demo
+  return true;
+}
 
-        if (dbUser) {
-          user.hasAccess = dbUser.hasAccess;
-          user.role = dbUser.role;
-        } else {
-          user.hasAccess = false;
-          user.role = "USER";
-        }
-      }
-
-      return true;
-    },
-  },
-
-  adapter: PrismaAdapter(db) as Adapter,
-  providers: [
-    GoogleProvider({
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
-    }),
-  ],
-});
+export default null as unknown as { auth: typeof auth };

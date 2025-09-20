@@ -1,6 +1,6 @@
 "use client";
 
-import { signOut } from "next-auth/react";
+// signOut removed for demo app
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,7 +17,8 @@ export default function SignOut() {
   const callbackUrl = searchParams.get("callbackUrl") ?? "/";
 
   const handleSignOut = async () => {
-    await signOut({ callbackUrl });
+  // no-op for demo
+  window.location.href = callbackUrl;
   };
 
   const handleCancel = () => {

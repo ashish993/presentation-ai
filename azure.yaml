@@ -1,0 +1,11 @@
+name: presentation-ai
+services:
+  web:
+    project: .
+    language: javascript
+    path: .
+    platform: container
+    image: ${AZURE_CONTAINER_REGISTRY}/${AZURE_CONTAINER_REPOSITORY}:latest
+    env:
+      - name: NODE_ENV
+        value: production
